@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Молекулярный Марафон: Тест Знаний</title>
+    <style>
+        body { background: #1a1a1a; color: white; font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; align-items: center; margin: 0; padding: 20px; }
+        h1 { color: #ffcc00; text-shadow: 2px 2px #000; margin-bottom: 5px; }
+        p.subtitle { margin-top: 0; margin-bottom: 20px; color: #aaa; }
+        
+        .game-area { width: 95%; max-width: 1000px; background: #2d2d2d; padding: 20px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        
+        /* Вид трассы */
+        .track-view { width: 100%; overflow-x: hidden; background: #333; border-radius: 10px; margin-bottom: 20px; position: relative; border: 2px solid #444; height: 120px; }
+        .scrolling-track { width: 5200px; height: 100%; position: relative; background: linear-gradient(90deg, #3d3d3d 0%, #222 5000px); transition: transform 0.2s ease-out; }
+        
+        /* Бегуны */
+        .runner { position: absolute; left: 0; font-size: 40px; top: 10px; transition: left 0.1s linear; z-index: 5; line-height: 1; }
+        .runner-2 { top: 60px; }
+        
+        /* Финиш */
+        .finish { position: absolute; left: 5000px; width: 60px; height: 100%; background: repeating-linear-gradient(45deg, #fff, #fff 10px, #000 10px, #000 20px); border-left: 8px solid #ff4757; }
+        
+        /* Интерфейс управления */
+        .ui { display: flex; justify-content: space-between; gap: 20px; }
+        .panel { flex: 1; background: #383838; padding: 15px; border-radius: 15px; text-align: center; border-bottom: 4px solid #555; display: flex; flex-direction: column; align-items: center; }
+        
+        /* Кнопки еды (ГИ скрыт) */
+        .food-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; width: 100%; }
+        .btn { border: none; padding: 12px; border-radius: 8px; color: white; cursor: pointer; font-weight: bold; transition: 0.2s; font-size: 15px; width: 100%; text-align: left; padding-left: 20px; }
+        
+        /* Цвета кнопок по категориям ГИ из презентации */
+        .btn-high { background: #e74c3c; box-shadow: 0 3px #c0392b; } /* Красный (>60) */
+        .btn-mid { background: #f1c40f; box-shadow: 0 3px #f39c12; color: #333; } /* Желтый (40-60) */
+        .btn-low { background: #2ecc71; box-shadow: 0 3px #27ae60; } /* Зеленый (<40) */
+        
+        .btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
+        .btn:active { transform: translateY(1px); box-shadow: none; }
+        .btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; box-shadow: none; }
+        
+        /* Индикаторы */
+        .indicator-container { width: 100%; display: flex; flex-direction: column; align-items: center; margin: 10px 0; }
+        .indicator { height: 12px; background: #111; border-radius: 6px; overflow: hidden; width: 90%; border: 1px solid #000; }
+        .bar { height: 100%; width: 0%; transition: 0.3s ease-out; }
+        
+        /* Сообщения */
+        .status-msg { font-size: 13px; height: 18px; margin-bottom: 5px; color: #aaa; font-weight: bold; min-height: 18px; }
+        .team-label { font-size: 18px; font-weight: bold; margin-bottom: 5px; }
+        .team-a-color { color: #00d2ff; }
+        .team-b-color { color: #ff0076; }
+
+    </style>
+</head>
+<body>
+
+    <h1>🧪 МОЛЕКУЛЯРНЫЙ МАРАФОН</h1>
+    <p class="subtitle">Вспомни презентацию! Скрытый ГИ проверит твои знания. Дистанция 5000м.</p>
+
+    <div class="game-area">
+        <div class="track-view">
+            <div id="track-scroll" class="scrolling-track">
+                <div id="r1" class="runner">🏃‍♂️</div>
+                <div id="r2" class="runner runner-2">🏃‍♀️</div>
+                <div class="finish"></div>
+            </div>
+        </div>
+
+        <div class="ui">
+            <div class="panel">
+                <div class="team-label team-a-color">Команда А</div>
+                <div id="msg1" class="status-msg">На старт!</div>
+                <div class="indicator-container">
+                    <div class="indicator"><div id="bar1" class="bar" style="background: #00d2ff"></div></div>
+                </div>
+                <div class="food-grid" id="foods1"></div>
+            </div>
+
+            <div class="panel">
+                <div class="team-label team-b-color">Команда Б</div>
+                <div id="msg2" class="status-msg">На старт!</div>
+                <div class="indicator-container">
+                    <div class="indicator"><div id="bar2" class="bar" style="background: #ff0076"></div></div>
+                </div>
+                <div class="food-grid" id="foods2"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Полная база данных продуктов из презентации (image_0.png)
+        // ГИ используется для механики, но СКРЫТ в интерфейсе
+        const foodDatabase = [
+            // Высокий ГИ (>60)
+            { n: "🍬 Глюкоза", gi: 100, type: "high" },
+            { n: "🍞 Белый хлеб", gi: 75, type: "high" },
+            { n: "🍫 Шоколад", gi: 70, type: "high" },
+            // Средний ГИ (40-60)
+            { n: "🌾 Овсянка", gi: 55, type: "mid" },
+            { n: "🍌 Банан", gi: 52, type: "mid" },
+            { n: "🫘 Гречка", gi: 50, type: "mid" },
+            // Низкий ГИ (<40)
+            { n: "🍎 Яблоко", gi: 36, type: "low" },
+            { n: "🥜 Чечевица", gi: 30, type: "low" },
+            { n: "🥦 Брокколи", gi: 15, type: "low" }
+        ];
+
+        let teams = {
+            1: { pos: 0, sugar: 40, speed: 1.5, state: 'normal', cd: 0, msgColor: '#aaa' },
+            2: { pos: 0, sugar: 40, speed: 1.5, state: 'normal', cd: 0, msgColor: '#aaa' }
+        };
+
+        const FINISH_LINE = 5000;
+
+        function renderButtons(id) {
+            const div = document.getElementById('foods' + id);
+            div.innerHTML = '';
+            // Рандомный выбор 3-х продуктов из полной базы
+            const selection = [...foodDatabase].sort(() => 0.5 - Math.random()).slice(0, 3);
+            selection.forEach(f => {
+                const b = document.createElement('button');
+                // Присваиваем класс стиля (high/mid/low), но НЕ пишем ГИ в текст
+                b.className = `btn btn-${f.type}`;
+                b.innerHTML = f.n; // Только название и эмодзи
+                b.disabled = teams[id].cd > 0;
+                b.onclick = () => eat(id, f);
+                div.appendChild(b);
+            });
+        }
+
+        function eat(id, food) {
+            let t = teams[id];
+            t.sugar = food.gi;
+            
+            // Логика скорости и эффектов зависит от скрытого ГИ
+            if (food.gi >= 65) { // Глюкоза, Хлеб, Шоколад
+                t.speed = 6.2; // Мощный, но опасный рывок
+                t.state = 'burst';
+                updateStatus(id, "🚀 САХАРНЫЙ ВЗРЫВ!", "#e74c3c");
+                t.cd = 1; // Блокировка кнопок
+
+                // Тайминг эффекта "взрыв -> обвал"
+                setTimeout(() => {
+                    t.speed = 0.4; // Инсулиновый обвал (почти остановка)
+                    t.state = 'crash';
+                    updateStatus(id, "😴 ГИПОГЛИКЕМИЯ (ОТКАТ)", "#3498db");
+                    
+                    // Длительность обвала
+                    setTimeout(() => {
+                        t.speed = 1.8; // Умеренное восстановление
+                        t.state = 'normal';
+                        t.cd = 0; // Разблокировка
+                        updateStatus(id, "🏃 Стабильный темп", "#aaa");
+                        renderButtons(id);
+                    }, 5500); // 5.5 секунд слабости
+                }, 3800); // 3.8 секунды бега на сахаре
+
+            } else if (food.gi >= 40) { // Овсянка, Банан, Гречка
+                t.speed = 3.3; // Оптимальная тактика для марафона
+                t.state = 'stable';
+                updateStatus(id, "⚡ ХОРОШИЙ ТЕМП", "#f1c40f");
+            } else { // Яблоко, Чечевица, Брокколи
+                t.speed = 2.5; // Медленно, но надежно
+                t.state = 'stable';
+                updateStatus(id, "🥦 ВЫНОСЛИВОСТЬ", "#2ecc71");
+            }
+            renderButtons(id);
+        }
+
+        function updateStatus(id, msg, color) {
+            const msgEl = document.getElementById('msg' + id);
+            msgEl.innerText = msg;
+            msgEl.style.color = color;
+        }
+
+        function gameLoop() {
+            for (let id in teams) {
+                let t = teams[id];
+                
+                // Движение
+                t.pos += t.speed;
+                document.getElementById('r'+id).style.left = t.pos + 'px';
+                
+                // Сахар падает медленно (метаболизм)
+                if (t.sugar > 5) t.sugar -= 0.035;
+                document.getElementById('bar'+id).style.width = t.sugar + '%';
+
+                // Камера следит за лидером
+                const leaderPos = Math.max(teams[1].pos, teams[2].pos);
+                if (leaderPos > 350) {
+                    // Сдвиг трассы, оставляя отступ
+                    document.getElementById('track-scroll').style.transform = `translateX(-${leaderPos - 350}px)`;
+                }
+
+                // Проверка финиша
+                if (t.pos >= FINISH_LINE) {
+                    alert("ФИНИШ! Победила Команда " + (id == 1 ? 'А' : 'Б') + "!");
+                    location.reload(); // Перезагрузка для новой игры
+                    return;
+                }
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Инициализация
+        renderButtons(1);
+        renderButtons(2);
+        gameLoop();
+    </script>
+</body>
+</html>
